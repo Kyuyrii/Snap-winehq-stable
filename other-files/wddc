@@ -402,7 +402,7 @@ create_shortcut() {
     fi
 
     local final_safe
-    final_safe=$(echo "$f_name" | tr ' ' '_' | tr '[:upper:]' '[:lower:]' \
+    final_safe=$(echo "$app_name" | tr '[:upper:]' '[:lower:]' \
                  | sed 's/[^a-zA-Z0-9_-]/_/g')
     dotfile="$desktop_dir/wddc-$final_safe.desktop"
 
