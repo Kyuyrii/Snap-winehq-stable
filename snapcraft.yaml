@@ -46,8 +46,6 @@ apps:
     command: usr/bin/wddc
     desktop: wddc.desktop
     extensions: [gnome]
-    environment:
-      HOME: $SNAP_USER_DATA
     plugs: *plugs
 
 plugs:

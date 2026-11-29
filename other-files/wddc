@@ -124,22 +124,14 @@ msg() {
 # ---------- Helper functions ----------
 
 get_desktop_dir() {
-    local desktop="$HOME/Desktop"
-    local config="$HOME/.config/user-dirs.dirs"
+    local desktop="$SNAP_REAL_HOME/Desktop"
+    local config="${XDG_CONFIG_HOME}/user-dirs.dirs"
     if [ -f "$config" ]; then
         local xdg
         xdg=$(grep "^XDG_DESKTOP_DIR=" "$config" | cut -d'=' -f2- | tr -d '"')
-        [ -n "$xdg" ] && desktop="${xdg/#\$HOME/$HOME}"
+        [ -n "$xdg" ] && desktop="${xdg/#\$HOME/$SNAP_REAL_HOME}"
     fi
     echo "$desktop"
-}
-
-get_default_wine_prefix() {
-    if [ -n "$SNAP_USER_COMMON" ]; then
-        echo "$SNAP_USER_COMMON/.wine"
-    else
-        echo "$HOME/.wine"
-    fi
 }
 
 get_largest_icon_size() {
@@ -337,23 +329,23 @@ create_shortcut() {
     done
 
     if [ -z "$found_prefix" ]; then
-        found_prefix="$(get_default_wine_prefix)"
+        found_prefix="$SNAP_USER_COMMON/.wine"
         mkdir -p "$found_prefix" 2>/dev/null
     fi
 
-    local f_name="$app_name"
-    local f_prefix="$found_prefix"
-    local f_icon=""
-    local f_locale=""
-    local f_category="Audio"
+    local name="$app_name"
+    local prefix="$found_prefix"
+    local icon=""
+    local locale=""
+    local category="Audio"
 
     local locale_items=("$(msg locale_indefinite)")
     locale_items+=("${WDDC_LOCALES[@]}")
 
     local cat_list
-    cat_list=$(build_cb_list "$f_category" "${XDG_CATEGORIES[@]}")
+    cat_list=$(build_cb_list "$category" "${XDG_CATEGORIES[@]}")
 
-    local locale_current_display="$f_locale"
+    local locale_current_display="$locale"
     if [ -z "$locale_current_display" ]; then
         locale_current_display="$(msg locale_indefinite)"
     fi
@@ -364,9 +356,9 @@ create_shortcut() {
     form_out=$(yad --form --title="$APP_TITLE" \
         --separator=$'\n' \
         --field="$(msg field_exec):RO" "$exec_file" \
-        --field="$(msg field_name)" "$f_name" \
-        --field="$(msg field_prefix):DIR" "$f_prefix" \
-        --field="$(msg field_icon):FL" "$f_icon" \
+        --field="$(msg field_name)" "$name" \
+        --field="$(msg field_prefix):DIR" "$prefix" \
+        --field="$(msg field_icon):FL" "$icon" \
         --field="$(msg field_locale):CB" "$locale_list" \
         --field="$(msg field_category):CB" "$cat_list" \
         --file-filter="Images | *.png *.jpg *.jpeg *.ico *.svg" \
@@ -375,28 +367,28 @@ create_shortcut() {
     local rc=$?
     [ "$rc" -ne 0 ] && exit 0
 
-    local p_exec p_name p_prefix p_icon p_locale p_category
-    p_exec=$(printf '%s\n' "$form_out" | sed -n '1p')
-    p_name=$(printf '%s\n' "$form_out" | sed -n '2p')
-    p_prefix=$(printf '%s\n' "$form_out" | sed -n '3p')
-    p_icon=$(printf '%s\n' "$form_out" | sed -n '4p')
-    p_locale=$(printf '%s\n' "$form_out" | sed -n '5p')
-    p_category=$(printf '%s\n' "$form_out" | sed -n '6p')
+    local parsed_exec parsed_name parsed_prefix parsed_icon parsed_locale parsed_category
+    parsed_exec=$(printf '%s\n' "$form_out" | sed -n '1p')
+    parsed_name=$(printf '%s\n' "$form_out" | sed -n '2p')
+    parsed_prefix=$(printf '%s\n' "$form_out" | sed -n '3p')
+    parsed_icon=$(printf '%s\n' "$form_out" | sed -n '4p')
+    parsed_locale=$(printf '%s\n' "$form_out" | sed -n '5p')
+    parsed_category=$(printf '%s\n' "$form_out" | sed -n '6p')
 
-    if [ -z "$p_name" ]; then
-        p_name="$app_name"
+    if [ -z "$parsed_name" ]; then
+        parsed_name="$app_name"
     fi
-    if [ "$p_locale" = "$(msg locale_indefinite)" ]; then
-        p_locale=""
+    if [ "$parsed_locale" = "$(msg locale_indefinite)" ]; then
+        parsed_locale=""
     fi
 
-    f_name="$p_name"
-    f_prefix="$p_prefix"
-    f_icon="$p_icon"
-    f_locale="$p_locale"
-    f_category="$p_category"
+    name="$parsed_name"
+    prefix="$parsed_prefix"
+    icon="$parsed_icon"
+    locale="$parsed_locale"
+    category="$parsed_category"
 
-    local final_prefix="$f_prefix"
+    local final_prefix="$prefix"
     if [ -z "$final_prefix" ]; then
         final_prefix="$found_prefix"
     fi
@@ -407,15 +399,15 @@ create_shortcut() {
     dotfile="$desktop_dir/wddc-$final_safe.desktop"
 
     local icon_path
-    icon_path=$(resolve_icon_choice "$f_icon" "$exec_file" "$lc_ext" "$final_safe" "$exec_dir")
+    icon_path=$(resolve_icon_choice "$icon" "$exec_file" "$lc_ext" "$final_safe" "$exec_dir")
     [ -z "$icon_path" ] && icon_path="$WINE_FALLBACK_ICON"
 
     local env_parts=""
     if [ -n "$final_prefix" ]; then
         env_parts+="WINEPREFIX=\"$final_prefix\" "
     fi
-    if [ -n "$f_locale" ]; then
-        env_parts+="LC_ALL=$f_locale LANG=$f_locale LANGUAGE=$f_locale "
+    if [ -n "$locale" ]; then
+        env_parts+="LC_ALL=$locale LANG=$locale LANGUAGE=$locale "
     fi
 
     local exec_line
@@ -430,12 +422,12 @@ create_shortcut() {
 
     cat > "$dotfile" << EOF
 [Desktop Entry]
-Name=$f_name
+Name=$name
 Exec=$exec_line
 Icon=$icon_path
 Path=$exec_dir
 StartupWMClass=$exec_basename
-Categories=${f_category};
+Categories=${category};
 Keywords=wine;
 Type=Application
 StartupNotify=false
