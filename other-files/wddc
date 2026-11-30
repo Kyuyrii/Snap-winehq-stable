@@ -29,13 +29,16 @@ if ! command -v yad >/dev/null 2>&1; then
     exit 1
 fi
 
-HAVE_ICOUTILS=1
-if ! command -v wrestool >/dev/null 2>&1; then
-    HAVE_ICOUTILS=0
-    echo "[wddc]: 'wrestool' command not found" >&2
-elif ! command -v icotool >/dev/null 2>&1; then
-    HAVE_ICOUTILS=0
-    echo "[wddc]: 'icotool' command not found" >&2
+HAVE_ICOEXTRACT=1
+if ! command -v icoextract >/dev/null 2>&1; then
+    HAVE_ICOEXTRACT=0
+    echo "[wddc]: 'icoextract' command not found (pip3 install icoextract)" >&2
+fi
+
+HAVE_PYTHON_PIL=1
+if ! python3 -c "from PIL import Image" >/dev/null 2>&1; then
+    HAVE_PYTHON_PIL=0
+    echo "[wddc]: python3 with Pillow not found" >&2
 fi
 
 # ---------- Dialog helpers ----------
@@ -134,71 +137,69 @@ get_desktop_dir() {
     echo "$desktop"
 }
 
-get_largest_icon_size() {
-    local ico_file="$1" max_size=0 size
-    while IFS= read -r line; do
-        if [[ $line =~ --width=([0-9]+) ]]; then
-            size="${BASH_REMATCH[1]}"
-            [ "$size" -gt "$max_size" ] && max_size=$size
-        fi
-    done < <(icotool -l "$ico_file" 2>/dev/null)
-    echo "$max_size"
+ico_to_png_best() {
+    # $1 = input .ico, $2 = output .png
+    local ico="$1" out_png="$2"
+    [ -f "$ico" ] || return 1
+    [ "$HAVE_PYTHON_PIL" -eq 1 ] || return 1
+
+    python3 - "$ico" "$out_png" <<'PY'
+import sys
+from PIL import Image, ImageFile
+ImageFile.LOAD_TRUNCATED_IMAGES = True
+
+src, dst = sys.argv[1], sys.argv[2]
+TARGET = 256
+try:
+    with Image.open(src) as im:
+        sizes = im.info.get('sizes') or [im.size]
+        largest = max(sizes, key=lambda s: s[0] * s[1])
+        try:
+            im.size = largest
+        except Exception:
+            pass
+        im.load()
+        im = im.convert('RGBA')
+
+        bbox = im.getbbox()
+        if bbox:
+            cropped = im.crop(bbox)
+            w, h = cropped.size
+            if w >= 16 and h >= 16 and 0.5 <= (w / h) <= 2.0:
+                im = cropped
+
+        w, h = im.size
+        if max(w, h) < TARGET:
+            scale = TARGET / float(max(w, h))
+            new_w = max(1, int(round(w * scale)))
+            new_h = max(1, int(round(h * scale)))
+            im = im.resize((new_w, new_h), Image.LANCZOS)
+
+        im.save(dst, 'PNG')
+except Exception as e:
+    sys.stderr.write("ico_to_png_best: %s\n" % e)
+    sys.exit(1)
+PY
 }
 
 extract_exe_icon() {
-    [ "$HAVE_ICOUTILS" -eq 1 ] || return 1
-
+    [ "$HAVE_ICOEXTRACT" -eq 1 ] || return 1
+    [ "$HAVE_PYTHON_PIL" -eq 1 ] || return 1
     local exe="$1" out_png="$2"
     local cache
-    cache=$(mktemp -d)
-    (
-        cd "$cache" || exit 1
-        wrestool -x -t 14 "$exe" > temp.ico 2>/dev/null || exit 1
-        [ -s temp.ico ] || exit 1
-        local sz
-        sz=$(get_largest_icon_size "temp.ico")
-        [ -z "$sz" ] || [ "$sz" -le 0 ] && exit 1
-        icotool -x -w "$sz" -h "$sz" "temp.ico" >/dev/null 2>&1 || exit 1
-        local png
-        png=$(find . -maxdepth 1 -name "*.png" | head -1)
-        [ -z "$png" ] && exit 1
-        cp "$png" "$out_png"
-    )
-    local rc=$?
+    cache=$(mktemp -d) || return 1
+    local rc=1
+    if icoextract "$exe" "$cache/icon.ico" >/dev/null 2>&1 \
+       && [ -s "$cache/icon.ico" ] \
+       && ico_to_png_best "$cache/icon.ico" "$out_png"; then
+        rc=0
+    fi
     rm -rf "$cache"
     return $rc
 }
 
 extract_ico_icon() {
-    [ "$HAVE_ICOUTILS" -eq 1 ] || return 1
-
-    local ico="$1" out_png="$2"
-    local cache
-    cache=$(mktemp -d)
-    (
-        cd "$cache" || exit 1
-        icotool -x "$ico" >/dev/null 2>&1 || exit 1
-        local best="" best_area=-1 png area w h
-        for png in *.png; do
-            [ -f "$png" ] || continue
-            if [[ $png =~ _([0-9]+)x([0-9]+)x[0-9]+\.png$ ]]; then
-                w="${BASH_REMATCH[1]}"
-                h="${BASH_REMATCH[2]}"
-                area=$((w * h))
-            else
-                area=0
-            fi
-            if [ "$area" -gt "$best_area" ]; then
-                best="$png"
-                best_area="$area"
-            fi
-        done
-        [ -z "$best" ] && exit 1
-        cp "$best" "$out_png"
-    )
-    local rc=$?
-    rm -rf "$cache"
-    return $rc
+    ico_to_png_best "$1" "$2"
 }
 
 build_cb_list() {

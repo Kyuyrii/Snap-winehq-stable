@@ -96,7 +96,7 @@ parts:
   wddc-dependencies:
     after: [winehq-stable]
     plugin: nil
-    stage-packages: [yad, icoutils]
+    stage-packages: [yad, icoextract, python3-pil]
 
   other-files:
     after: [wddc-dependencies]
