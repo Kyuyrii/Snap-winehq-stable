@@ -21,12 +21,14 @@ slots:
 
 apps:
   winehq-stable:
-    command-chain: [define-variables]
+    command-chain: &command-chain
+      - define-variables
     command: usr/bin/wine
     desktop: winehq-stable.desktop
     common-id: org.winehq.Wine
-    extensions: [gnome]
-    environment:
+    extensions: &extensions
+      - gnome
+    environment: &environment
       HOME: $SNAP_USER_COMMON
     plugs: &plugs
       - audio-playback
@@ -42,10 +44,16 @@ apps:
       - system-observe
       - hardware-observe
       - upower-observe
+  wineserver:
+    command-chain: *command-chain
+    command: usr/bin/wineserver
+    extensions: *extensions
+    environment: &environment
+    plugs: &plugs
   wddc:
     command: usr/bin/wddc
     desktop: wddc.desktop
-    extensions: [gnome]
+    extensions: *extensions
     plugs: *plugs
 
 plugs:
