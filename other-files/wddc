@@ -397,7 +397,7 @@ create_shortcut() {
     local final_safe
     final_safe=$(echo "$app_name" | tr '[:upper:]' '[:lower:]' \
                  | sed 's/[^a-zA-Z0-9_-]/_/g')
-    dotfile="$desktop_dir/wddc-$final_safe.desktop"
+    dotfile="$desktop_dir/winehq-stable_winehq-stable.$final_safe.desktop"
 
     local icon_path
     icon_path=$(resolve_icon_choice "$icon" "$exec_file" "$lc_ext" "$final_safe" "$exec_dir")
@@ -419,7 +419,7 @@ create_shortcut() {
     fi
 
     local exec_basename
-    exec_basename=$(basename "$exec_file")
+    exec_basename=$(basename "$exec_file" | tr '[:upper:]' '[:lower:]')
 
     cat > "$dotfile" << EOF
 [Desktop Entry]
