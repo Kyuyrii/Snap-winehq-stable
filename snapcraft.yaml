@@ -48,8 +48,8 @@ apps:
     command-chain: *command-chain
     command: usr/bin/wineserver
     extensions: *extensions
-    environment: &environment
-    plugs: &plugs
+    environment: *environment
+    plugs: *plugs
   wddc:
     command: usr/bin/wddc
     desktop: wddc.desktop
