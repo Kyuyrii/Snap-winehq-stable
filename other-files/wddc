@@ -175,6 +175,13 @@ try:
             new_h = max(1, int(round(h * scale)))
             im = im.resize((new_w, new_h), Image.LANCZOS)
 
+        w, h = im.size
+        side = max(w, h)
+        if (w, h) != (side, side):
+            canvas = Image.new('RGBA', (side, side), (0, 0, 0, 0))
+            canvas.paste(im, ((side - w) // 2, (side - h) // 2), im)
+            im = canvas
+
         im.save(dst, 'PNG')
 except Exception as e:
     sys.stderr.write("ico_to_png_best: %s\n" % e)
